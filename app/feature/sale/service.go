@@ -111,6 +111,11 @@ type resolvedItem struct {
 // Phase 1: Validate all inputs and build sale items (no DB mutations)
 // Phase 2: Apply all DB mutations (stock updates, stock logs, customer updates)
 func (s *Service) Create(ctx context.Context, input CreateSaleInput) (*entity.Sale, error) {
+	customerID, err := checkSaleInput(input)
+	if err != nil {
+		return nil, err
+	}
+
 	// Get branch for sale number generation
 	branch, err := s.branchRepo.GetByID(ctx, input.BranchID)
 	if err != nil || branch == nil {
@@ -129,13 +134,7 @@ func (s *Service) Create(ctx context.Context, input CreateSaleInput) (*entity.Sa
 	sale.Notes = input.Notes
 	sale.OldItemDestination = input.OldItemDestination
 
-	// Set customer if provided
-	if input.CustomerID != "" {
-		customerID, err := primitive.ObjectIDFromHex(input.CustomerID)
-		if err == nil {
-			sale.CustomerID = &customerID
-		}
-	}
+	sale.CustomerID = customerID
 
 	// Get current gold price for dynamic pricing
 	goldPrice, err := s.priceRepo.GetCurrent(ctx)
@@ -523,4 +522,32 @@ func (s *Service) GenerateReceipt(ctx context.Context, saleID primitive.ObjectID
 		BranchName:  branchName,
 		CashierName: cashierName,
 	}, nil
+}
+
+// checkSaleInput refuses a sale whose input is wrong on its face, before any
+// lookup: negative points, a customer id that is not an id (it was silently
+// dropped, selling anonymously), or one piece on two lines (sold and charged
+// twice). It returns the parsed customer id, nil when none was given.
+func checkSaleInput(input CreateSaleInput) (*primitive.ObjectID, error) {
+	if input.PointsUsed < 0 {
+		return nil, errors.New("points used cannot be negative")
+	}
+	seen := make(map[string]bool, len(input.Items))
+	for _, item := range input.Items {
+		if item.ProductItemID == "" {
+			continue
+		}
+		if seen[item.ProductItemID] {
+			return nil, errors.New("the same product item is listed twice")
+		}
+		seen[item.ProductItemID] = true
+	}
+	if input.CustomerID == "" {
+		return nil, nil
+	}
+	customerID, err := primitive.ObjectIDFromHex(input.CustomerID)
+	if err != nil {
+		return nil, errors.New("invalid customer ID")
+	}
+	return &customerID, nil
 }

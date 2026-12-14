@@ -47,6 +47,9 @@ type PawnItemInput struct {
 
 // Create creates a new pawn
 func (s *Service) Create(ctx context.Context, input CreatePawnInput) (*entity.Pawn, error) {
+	if input.Principal <= 0 || input.InterestRate <= 0 || input.TermMonths <= 0 {
+		return nil, errors.New("principal, interest rate and term must be greater than zero")
+	}
 	// Get branch for pawn number generation
 	branch, err := s.branchRepo.GetByID(ctx, input.BranchID)
 	if err != nil || branch == nil {
@@ -168,6 +171,9 @@ func uniqueCustomerIDs(pawns []*entity.Pawn) []primitive.ObjectID {
 
 // PayInterest pays interest on a pawn
 func (s *Service) PayInterest(ctx context.Context, id primitive.ObjectID, amount float64, userID primitive.ObjectID) (*entity.Pawn, error) {
+	if amount <= 0 {
+		return nil, errors.New("interest amount must be greater than zero")
+	}
 	pawn, err := s.pawnRepo.GetByID(ctx, id)
 	if err != nil || pawn == nil {
 		return nil, errors.New("pawn not found")
@@ -215,6 +221,9 @@ func (s *Service) Redeem(ctx context.Context, id primitive.ObjectID, interest, d
 
 // Extend extends a pawn term
 func (s *Service) Extend(ctx context.Context, id primitive.ObjectID, additionalMonths int) (*entity.Pawn, error) {
+	if additionalMonths <= 0 {
+		return nil, errors.New("additional months must be greater than zero")
+	}
 	pawn, err := s.pawnRepo.GetByID(ctx, id)
 	if err != nil || pawn == nil {
 		return nil, errors.New("pawn not found")

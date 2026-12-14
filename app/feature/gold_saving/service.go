@@ -272,13 +272,16 @@ func (s *Service) GetStatement(ctx context.Context, accountID primitive.ObjectID
 	if err != nil || account == nil {
 		return nil, errors.New("account not found")
 	}
-	gp, _ := s.goldPriceRepo.GetCurrent(ctx)
-	var buyPerBaht, buyPerGram, sellPerGram float64
-	if gp != nil {
-		buyPerBaht = gp.GoldBarBuy
-		buyPerGram = gp.GoldBarBuy / bahtPerGram
-		sellPerGram = gp.GoldBarSell / bahtPerGram
+	gp, err := s.goldPriceRepo.GetCurrent(ctx)
+	if err != nil || gp == nil {
+		return nil, errors.New("failed to get current gold price")
 	}
+	if gp.GoldBarSell <= 0 || gp.GoldBarBuy <= 0 {
+		return nil, errors.New("invalid gold price configured")
+	}
+	buyPerBaht := gp.GoldBarBuy
+	buyPerGram := gp.GoldBarBuy / bahtPerGram
+	sellPerGram := gp.GoldBarSell / bahtPerGram
 	currentValue := utils.RoundBaht(account.GoldWeight * buyPerGram)
 	costBasis := account.CostBasis()
 	pnl := utils.RoundBaht(currentValue - costBasis)
