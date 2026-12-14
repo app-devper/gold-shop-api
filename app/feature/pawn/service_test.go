@@ -67,7 +67,7 @@ func TestCreatePawn(t *testing.T) {
 
 		mockBranchRepo.On("GetByID", ctx, branchID).Return(nil, nil).Once()
 
-		input := CreatePawnInput{BranchID: branchID, Principal: 10000, InterestRate: 2, TermMonths: 4}
+		input := CreatePawnInput{BranchID: branchID, CustomerID: primitive.NewObjectID(), Principal: 10000, InterestRate: 2, TermMonths: 4}
 		pawn, err := service.Create(ctx, input)
 
 		assert.Error(t, err)

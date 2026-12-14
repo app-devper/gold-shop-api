@@ -116,7 +116,11 @@ func (h *PawnHandler) Create(c *gin.Context) {
 
 	branchID, _ := primitive.ObjectIDFromHex(c.GetString("BranchId"))
 	userID, _ := primitive.ObjectIDFromHex(c.GetString("UserId"))
-	customerID, _ := primitive.ObjectIDFromHex(req.CustomerID)
+	customerID, err := primitive.ObjectIDFromHex(req.CustomerID)
+	if err != nil {
+		utils.BadRequestResponse(c, "PWN-400-002", "Invalid customer ID")
+		return
+	}
 
 	input := pawn.CreatePawnInput{
 		BranchID:     branchID,

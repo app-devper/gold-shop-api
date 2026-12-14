@@ -53,11 +53,11 @@ type CreateProductInput struct {
 	GoldType         string
 	Name             string
 	Description      string
-	Note             string                  // operational note
-	Category         entity.ProductCategory  // ornament-only
-	Design           string                  // ornament-only free text
-	BarSizeBaht      *float64                // bar-only
-	DefaultLaborCost float64                 // ornament-only
+	Note             string                 // operational note
+	Category         entity.ProductCategory // ornament-only
+	Design           string                 // ornament-only free text
+	BarSizeBaht      *float64               // bar-only
+	DefaultLaborCost float64                // ornament-only
 	Images           []string
 }
 

@@ -50,6 +50,9 @@ func (s *Service) Create(ctx context.Context, input CreatePawnInput) (*entity.Pa
 	if input.Principal <= 0 || input.InterestRate <= 0 || input.TermMonths <= 0 {
 		return nil, errors.New("principal, interest rate and term must be greater than zero")
 	}
+	if input.CustomerID.IsZero() {
+		return nil, errors.New("customer is required")
+	}
 	// Get branch for pawn number generation
 	branch, err := s.branchRepo.GetByID(ctx, input.BranchID)
 	if err != nil || branch == nil {
@@ -201,6 +204,9 @@ func (s *Service) PayInterest(ctx context.Context, id primitive.ObjectID, amount
 
 // Redeem redeems a pawn
 func (s *Service) Redeem(ctx context.Context, id primitive.ObjectID, interest, discount float64, userID primitive.ObjectID) (*entity.Pawn, error) {
+	if interest < 0 || discount < 0 {
+		return nil, errors.New("interest and discount cannot be negative")
+	}
 	pawn, err := s.pawnRepo.GetByID(ctx, id)
 	if err != nil || pawn == nil {
 		return nil, errors.New("pawn not found")
@@ -208,6 +214,10 @@ func (s *Service) Redeem(ctx context.Context, id primitive.ObjectID, interest, d
 
 	if pawn.Status != entity.PawnStatusActive && pawn.Status != entity.PawnStatusExtended {
 		return nil, errors.New("pawn is not active")
+	}
+
+	if discount > pawn.Principal+interest {
+		return nil, errors.New("discount cannot exceed principal plus interest")
 	}
 
 	pawn.Redeem(interest, discount, userID)

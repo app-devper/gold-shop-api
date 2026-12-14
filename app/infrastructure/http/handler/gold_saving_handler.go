@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"strconv"
 
 	"github.com/devper-gold/gold-shop-api/app/domain/entity"
@@ -231,6 +232,10 @@ func (h *GoldSavingHandler) GetStatement(c *gin.Context) {
 		return
 	}
 	statement, err := h.goldSavingService.GetStatement(c.Request.Context(), id)
+	if errors.Is(err, gold_saving.ErrPriceUnavailable) {
+		utils.InternalErrorResponse(c, "GLS-500-007", err.Error())
+		return
+	}
 	if err != nil {
 		utils.BadRequestResponse(c, "GLS-400-019", err.Error())
 		return

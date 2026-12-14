@@ -2,6 +2,7 @@ package sale
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/devper-gold/gold-shop-api/app/domain/entity"
@@ -30,6 +31,10 @@ func TestCreateSaleRefusesBadInput(t *testing.T) {
 		"one item on two lines": {SaleType: entity.SaleTypeSell, Items: []SaleItemInput{
 			{ProductID: product, ProductItemID: item}, {ProductID: product, ProductItemID: item},
 		}},
+		"one item on two lines, different case": {SaleType: entity.SaleTypeSell, Items: []SaleItemInput{
+			{ProductID: product, ProductItemID: item}, {ProductID: product, ProductItemID: strings.ToUpper(item)},
+		}},
+		"points without a customer": {PointsUsed: 100, SaleType: entity.SaleTypeSell},
 	}
 	for name, input := range cases {
 		t.Run(name, func(t *testing.T) {
