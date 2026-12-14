@@ -48,9 +48,9 @@ const (
 type OldGoldCondition string
 
 const (
-	OldGoldConditionGood     OldGoldCondition = "good"
-	OldGoldConditionFair     OldGoldCondition = "fair"
-	OldGoldConditionDamaged  OldGoldCondition = "damaged"
+	OldGoldConditionGood    OldGoldCondition = "good"
+	OldGoldConditionFair    OldGoldCondition = "fair"
+	OldGoldConditionDamaged OldGoldCondition = "damaged"
 )
 
 // OldItemDestination tracks where customer-traded-in gold goes after the sale

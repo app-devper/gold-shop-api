@@ -111,6 +111,11 @@ type resolvedItem struct {
 // Phase 1: Validate all inputs and build sale items (no DB mutations)
 // Phase 2: Apply all DB mutations (stock updates, stock logs, customer updates)
 func (s *Service) Create(ctx context.Context, input CreateSaleInput) (*entity.Sale, error) {
+	customerID, err := checkSaleInput(input)
+	if err != nil {
+		return nil, err
+	}
+
 	// Get branch for sale number generation
 	branch, err := s.branchRepo.GetByID(ctx, input.BranchID)
 	if err != nil || branch == nil {
@@ -129,13 +134,7 @@ func (s *Service) Create(ctx context.Context, input CreateSaleInput) (*entity.Sa
 	sale.Notes = input.Notes
 	sale.OldItemDestination = input.OldItemDestination
 
-	// Set customer if provided
-	if input.CustomerID != "" {
-		customerID, err := primitive.ObjectIDFromHex(input.CustomerID)
-		if err == nil {
-			sale.CustomerID = &customerID
-		}
-	}
+	sale.CustomerID = customerID
 
 	// Get current gold price for dynamic pricing
 	goldPrice, err := s.priceRepo.GetCurrent(ctx)
@@ -523,4 +522,48 @@ func (s *Service) GenerateReceipt(ctx context.Context, saleID primitive.ObjectID
 		BranchName:  branchName,
 		CashierName: cashierName,
 	}, nil
+}
+
+// checkSaleInput refuses a sale whose input is wrong on its face, before any
+// lookup: negative points or points with no customer, a customer id that is
+// not an id (it was silently dropped, selling anonymously), or one piece on
+// two lines (sold and charged twice). Payment amounts are not checked: on a
+// buy-back or exchange the shop pays out, so 0 and negative are legitimate.
+// It returns the parsed customer id, nil when none was given.
+func checkSaleInput(input CreateSaleInput) (*primitive.ObjectID, error) {
+	if input.PointsUsed < 0 {
+		return nil, errors.New("points used cannot be negative")
+	}
+	if input.PointsUsed > 0 && input.CustomerID == "" {
+		return nil, errors.New("points can only be used by a customer")
+	}
+	if err := checkDistinctItems(input.Items); err != nil {
+		return nil, err
+	}
+	if input.CustomerID == "" {
+		return nil, nil
+	}
+	customerID, err := primitive.ObjectIDFromHex(input.CustomerID)
+	if err != nil {
+		return nil, errors.New("invalid customer ID")
+	}
+	return &customerID, nil
+}
+
+// checkDistinctItems refuses one piece on two lines. Ids are compared parsed,
+// since hex in either case names the same item; a malformed id is left to
+// Phase 1, which reports it.
+func checkDistinctItems(items []SaleItemInput) error {
+	seen := make(map[primitive.ObjectID]bool, len(items))
+	for _, item := range items {
+		id, err := primitive.ObjectIDFromHex(item.ProductItemID)
+		if err != nil {
+			continue
+		}
+		if seen[id] {
+			return errors.New("the same product item is listed twice")
+		}
+		seen[id] = true
+	}
+	return nil
 }

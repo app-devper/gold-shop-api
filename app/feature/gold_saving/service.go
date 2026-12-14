@@ -37,6 +37,10 @@ func NewService(
 	}
 }
 
+// ErrPriceUnavailable means the current gold price could not be read or is
+// not set: a server or configuration fault, not the caller's.
+var ErrPriceUnavailable = errors.New("current gold price is unavailable")
+
 // OpenInput captures account-creation parameters.
 // Min thresholds are optional; pass 0 to disable.
 type OpenInput struct {
@@ -272,13 +276,13 @@ func (s *Service) GetStatement(ctx context.Context, accountID primitive.ObjectID
 	if err != nil || account == nil {
 		return nil, errors.New("account not found")
 	}
-	gp, _ := s.goldPriceRepo.GetCurrent(ctx)
-	var buyPerBaht, buyPerGram, sellPerGram float64
-	if gp != nil {
-		buyPerBaht = gp.GoldBarBuy
-		buyPerGram = gp.GoldBarBuy / bahtPerGram
-		sellPerGram = gp.GoldBarSell / bahtPerGram
+	gp, err := s.goldPriceRepo.GetCurrent(ctx)
+	if err != nil || gp == nil || gp.GoldBarSell <= 0 || gp.GoldBarBuy <= 0 {
+		return nil, ErrPriceUnavailable
 	}
+	buyPerBaht := gp.GoldBarBuy
+	buyPerGram := gp.GoldBarBuy / bahtPerGram
+	sellPerGram := gp.GoldBarSell / bahtPerGram
 	currentValue := utils.RoundBaht(account.GoldWeight * buyPerGram)
 	costBasis := account.CostBasis()
 	pnl := utils.RoundBaht(currentValue - costBasis)
