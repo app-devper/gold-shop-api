@@ -529,6 +529,8 @@ paths:
               properties:
                 interest:
                   type: number
+                  minimum: 0
+                  description: Interest collected now; 0 when it is already paid.
                 discount:
                   type: number
                   default: 0
@@ -1586,6 +1588,7 @@ components:
         discount_type:
           type: string
           enum: [amount, percent]
+          description: "percent: discount is 0–100; amount: baht. Any other value is refused."
         cost:
           type: number
         total:
@@ -1695,6 +1698,7 @@ components:
         discount_type:
           type: string
           enum: [amount, percent]
+          description: "percent: discount is 0–100; amount: baht. Any other value is refused."
         old_gold_value:
           type: number
         net_total:
@@ -1746,6 +1750,7 @@ components:
         discount_type:
           type: string
           enum: [amount, percent]
+          description: "percent: discount is 0–100; amount: baht. Any other value is refused."
           default: amount
         payments:
           type: array

@@ -48,8 +48,8 @@ type PayInterestRequest struct {
 
 // RedeemRequest represents redeem request
 type RedeemRequest struct {
-	Interest float64 `json:"interest" binding:"required"`
-	Discount float64 `json:"discount"`
+	Interest *float64 `json:"interest" binding:"required"` // 0 is valid: interest already paid
+	Discount float64  `json:"discount"`
 }
 
 func (h *PawnHandler) List(c *gin.Context) {
@@ -192,7 +192,7 @@ func (h *PawnHandler) Redeem(c *gin.Context) {
 
 	userID, _ := primitive.ObjectIDFromHex(c.GetString("UserId"))
 
-	pawnEntity, err := h.pawnService.Redeem(c.Request.Context(), id, req.Interest, req.Discount, userID)
+	pawnEntity, err := h.pawnService.Redeem(c.Request.Context(), id, *req.Interest, req.Discount, userID)
 	if err != nil {
 		utils.BadRequestResponse(c, "PWN-400-009", err.Error())
 		return

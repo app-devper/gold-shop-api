@@ -122,10 +122,6 @@ func (s *Service) Create(ctx context.Context, input CreateSaleInput) (*entity.Sa
 		return nil, errors.New("branch not found")
 	}
 
-	if input.Discount < 0 {
-		return nil, errors.New("discount cannot be negative")
-	}
-
 	// Create sale (sale number will be generated inside the transaction)
 	sale := entity.NewSale(input.BranchID, input.UserID, "", input.SaleType)
 	sale.Discount = input.Discount
@@ -533,6 +529,9 @@ func (s *Service) GenerateReceipt(ctx context.Context, saleID primitive.ObjectID
 func checkSaleInput(input CreateSaleInput) (*primitive.ObjectID, error) {
 	if input.PointsUsed < 0 {
 		return nil, errors.New("points used cannot be negative")
+	}
+	if err := entity.ValidateDiscount(input.Discount, input.DiscountType); err != nil {
+		return nil, err
 	}
 	if input.PointsUsed > 0 && input.CustomerID == "" {
 		return nil, errors.New("points can only be used by a customer")

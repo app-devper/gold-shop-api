@@ -2,6 +2,7 @@ package mongo
 
 import (
 	"context"
+	"regexp"
 	"time"
 
 	"github.com/devper-gold/gold-shop-api/app/domain/entity"
@@ -84,17 +85,7 @@ func (r *ProductRepository) GetByBranchID(
 	if err != nil {
 		return nil, err
 	}
-	filter := bson.M{"branch_id": branchID, "is_active": true}
-	if kind != "" {
-		filter["kind"] = kind
-	}
-	if search != "" {
-		filter["$or"] = []bson.M{
-			{"name": bson.M{"$regex": search, "$options": "i"}},
-			{"sku": bson.M{"$regex": search, "$options": "i"}},
-			{"design": bson.M{"$regex": search, "$options": "i"}},
-		}
-	}
+	filter := productListFilter(branchID, kind, search)
 
 	opts := options.Find().
 		SetLimit(int64(limit)).
@@ -156,4 +147,22 @@ func (r *ProductRepository) Count(ctx context.Context, branchID primitive.Object
 		return 0, err
 	}
 	return coll.CountDocuments(ctx, bson.M{"branch_id": branchID, "is_active": true})
+}
+
+// productListFilter selects a Branch's active products, optionally of one kind
+// and matching free text against name, sku or design.
+func productListFilter(branchID primitive.ObjectID, kind entity.ProductKind, search string) bson.M {
+	filter := bson.M{"branch_id": branchID, "is_active": true}
+	if kind != "" {
+		filter["kind"] = kind
+	}
+	if search != "" {
+		pattern := regexp.QuoteMeta(search)
+		filter["$or"] = []bson.M{
+			{"name": bson.M{"$regex": pattern, "$options": "i"}},
+			{"sku": bson.M{"$regex": pattern, "$options": "i"}},
+			{"design": bson.M{"$regex": pattern, "$options": "i"}},
+		}
+	}
+	return filter
 }

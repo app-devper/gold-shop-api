@@ -498,6 +498,11 @@ func (m *MockProductItemRepository) GetByProductID(ctx context.Context, productI
 	return args.Get(0).([]*entity.ProductItem), args.Error(1)
 }
 
+func (m *MockProductItemRepository) GetByProductIDs(ctx context.Context, productIDs []primitive.ObjectID, status []entity.ProductStatus) ([]*entity.ProductItem, error) {
+	args := m.Called(ctx, productIDs, status)
+	return args.Get(0).([]*entity.ProductItem), args.Error(1)
+}
+
 func (m *MockProductItemRepository) GetByBranchID(ctx context.Context, branchID primitive.ObjectID, status []entity.ProductStatus) ([]*entity.ProductItem, error) {
 	args := m.Called(ctx, branchID, status)
 	return args.Get(0).([]*entity.ProductItem), args.Error(1)

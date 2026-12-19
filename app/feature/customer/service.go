@@ -35,6 +35,7 @@ type UpdateCustomerRequest struct {
 	Address  string `json:"address"`
 	Email    string `json:"email"`
 	RFIDCard string `json:"rfid_card"`
+	IsMember *bool  `json:"is_member"`
 }
 
 func (s *Service) CreateCustomer(ctx context.Context, req CreateCustomerRequest) (*entity.Customer, error) {
@@ -107,6 +108,9 @@ func (s *Service) UpdateCustomer(ctx context.Context, id string, req UpdateCusto
 	if req.RFIDCard != "" {
 		customer.RFIDCard = req.RFIDCard
 	}
+	if req.IsMember != nil {
+		setMembership(customer, *req.IsMember)
+	}
 
 	if err := s.repo.Update(ctx, customer); err != nil {
 		return nil, err
@@ -131,4 +135,20 @@ func (s *Service) GetByRFID(ctx context.Context, rfid string) (*entity.Customer,
 func generateMemberCode() string {
 	// In real app, check DB for uniqueness or use sequence
 	return "MB" + time.Now().Format("20060102150405")
+}
+
+// setMembership turns membership on or off. Joining gives a Bronze record and a
+// member code if the customer has none; leaving keeps both, so points earned
+// come back if they rejoin.
+func setMembership(customer *entity.Customer, isMember bool) {
+	customer.IsMember = isMember
+	if !isMember {
+		return
+	}
+	if customer.Membership == nil {
+		customer.Membership = &entity.Membership{Tier: entity.TierBronze, JoinDate: time.Now()}
+	}
+	if customer.MemberCode == "" {
+		customer.MemberCode = generateMemberCode()
+	}
 }

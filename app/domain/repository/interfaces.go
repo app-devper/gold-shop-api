@@ -79,6 +79,7 @@ type ProductItemRepository interface {
 	GetByID(ctx context.Context, id primitive.ObjectID) (*entity.ProductItem, error)
 	GetByBarcode(ctx context.Context, barcode string) (*entity.ProductItem, error)
 	GetByProductID(ctx context.Context, productID primitive.ObjectID, status []entity.ProductStatus) ([]*entity.ProductItem, error)
+	GetByProductIDs(ctx context.Context, productIDs []primitive.ObjectID, status []entity.ProductStatus) ([]*entity.ProductItem, error)
 	GetByBranchID(ctx context.Context, branchID primitive.ObjectID, status []entity.ProductStatus) ([]*entity.ProductItem, error)
 	Update(ctx context.Context, item *entity.ProductItem) error
 	Delete(ctx context.Context, id primitive.ObjectID) error
