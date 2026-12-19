@@ -48,8 +48,8 @@ func CalculateSellLine(
 	if laborCost < 0 {
 		return SellLineQuote{}, errors.New("labor cost cannot be negative")
 	}
-	if discount < 0 {
-		return SellLineQuote{}, errors.New("discount cannot be negative")
+	if err := entity.ValidateDiscount(discount, discountType); err != nil {
+		return SellLineQuote{}, err
 	}
 
 	pricePerBaht := goldPrice.GoldOrnamentSell

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/devper-gold/gold-shop-api/app/domain/entity"
@@ -184,11 +185,66 @@ func (s *Service) ListProducts(ctx context.Context, in ListProductsInput) ([]*en
 	if err != nil {
 		return nil, err
 	}
-	for _, p := range products {
-		items, _ := s.itemRepo.GetByProductID(ctx, p.ID, []entity.ProductStatus{entity.ProductStatusAvailable})
-		p.Items = items
+	if scanned := s.productByBarcode(ctx, in); scanned != nil && !containsProduct(products, scanned.ID) {
+		products = append([]*entity.Product{scanned}, products...)
+	}
+	if err := s.attachAvailableItems(ctx, products); err != nil {
+		return nil, err
 	}
 	return products, nil
+}
+
+// productByBarcode is the product of the piece whose barcode is exactly the
+// search text, when that piece is in the Branch and its product is listable.
+func (s *Service) productByBarcode(ctx context.Context, in ListProductsInput) *entity.Product {
+	search := strings.TrimSpace(in.Search)
+	if search == "" || in.Offset > 0 {
+		return nil
+	}
+	item, err := s.itemRepo.GetByBarcode(ctx, search)
+	if err != nil || item == nil || item.BranchID != in.BranchID {
+		return nil
+	}
+	product, err := s.productRepo.GetByID(ctx, item.ProductID)
+	if err != nil || product == nil || !product.IsActive || product.BranchID != in.BranchID {
+		return nil
+	}
+	if in.Kind != "" && product.Kind != in.Kind {
+		return nil
+	}
+	return product
+}
+
+func containsProduct(products []*entity.Product, id primitive.ObjectID) bool {
+	for _, p := range products {
+		if p.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// attachAvailableItems loads the available pieces of every product in one query.
+func (s *Service) attachAvailableItems(ctx context.Context, products []*entity.Product) error {
+	if len(products) == 0 {
+		return nil
+	}
+	ids := make([]primitive.ObjectID, len(products))
+	for i, p := range products {
+		ids[i] = p.ID
+	}
+	items, err := s.itemRepo.GetByProductIDs(ctx, ids, []entity.ProductStatus{entity.ProductStatusAvailable})
+	if err != nil {
+		return err
+	}
+	byProduct := make(map[primitive.ObjectID][]*entity.ProductItem, len(products))
+	for _, item := range items {
+		byProduct[item.ProductID] = append(byProduct[item.ProductID], item)
+	}
+	for _, p := range products {
+		p.Items = byProduct[p.ID]
+	}
+	return nil
 }
 
 // ── ProductItem CRUD ──────────────────────────────────────────────────────────

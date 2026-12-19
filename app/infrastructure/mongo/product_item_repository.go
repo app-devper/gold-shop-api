@@ -92,6 +92,33 @@ func (r *ProductItemRepository) GetByProductID(ctx context.Context, productID pr
 	return items, nil
 }
 
+// GetByProductIDs returns the items of several products in one query.
+func (r *ProductItemRepository) GetByProductIDs(ctx context.Context, productIDs []primitive.ObjectID, status []entity.ProductStatus) ([]*entity.ProductItem, error) {
+	if len(productIDs) == 0 {
+		return nil, nil
+	}
+	coll, err := r.coll(ctx)
+	if err != nil {
+		return nil, err
+	}
+	filter := bson.M{"product_id": bson.M{"$in": productIDs}}
+	if len(status) > 0 {
+		filter["status"] = bson.M{"$in": status}
+	}
+
+	cursor, err := coll.Find(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
+	var items []*entity.ProductItem
+	if err := cursor.All(ctx, &items); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 func (r *ProductItemRepository) GetByBranchID(ctx context.Context, branchID primitive.ObjectID, status []entity.ProductStatus) ([]*entity.ProductItem, error) {
 	coll, err := r.coll(ctx)
 	if err != nil {

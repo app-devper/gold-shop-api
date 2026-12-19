@@ -32,3 +32,12 @@ func TestCalculateBuyback_AppliesDeductionPercent(t *testing.T) {
 	assert.InDelta(t, 436.15, quote.DeductionAmount, 0.01)
 	assert.InDelta(t, 14102.11, quote.NetTotal, 0.01)
 }
+
+func TestCalculateSellLine_RefusesAPercentOverAHundred(t *testing.T) {
+	price := &entity.GoldPrice{GoldOrnamentSell: 30500}
+	product := &entity.Product{Kind: entity.KindOrnament}
+
+	_, err := CalculateSellLine(price, product, 7.6, 500, 3000, entity.DiscountTypePercent, nil)
+
+	assert.Error(t, err)
+}
