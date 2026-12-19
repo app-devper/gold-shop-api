@@ -31,6 +31,7 @@ func TestListProductsFindsAProductByAScannedBarcode(t *testing.T) {
 		assert.Equal(t, ring.ID, got[0].ID)
 		assert.Len(t, got[0].Items, 1)
 	}
+	products.AssertNotCalled(t, "GetByBranchID", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestListProductsIgnoresABarcodeFromAnotherBranch(t *testing.T) {
@@ -65,4 +66,35 @@ func TestListProductsLoadsEveryProductsItemsInOneQuery(t *testing.T) {
 	assert.Len(t, got[0].Items, 1)
 	assert.Len(t, got[1].Items, 2)
 	items.AssertNotCalled(t, "GetByProductID", mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestListProductsDoesNotOfferASoldPieceByItsBarcode(t *testing.T) {
+	ctx := context.Background()
+	branch := primitive.NewObjectID()
+	sold := &entity.ProductItem{ID: primitive.NewObjectID(), ProductID: primitive.NewObjectID(), BranchID: branch, Barcode: "BC-001", Status: entity.ProductStatusSold}
+	products, items := new(testutils.MockProductRepository), new(testutils.MockProductItemRepository)
+	products.On("GetByBranchID", ctx, branch, entity.ProductKind(""), "BC-001", 50, 0).Return([]*entity.Product{}, nil)
+	items.On("GetByBarcode", ctx, "BC-001").Return(sold, nil)
+
+	got, err := NewService(products, items, nil, nil).ListProducts(ctx, ListProductsInput{BranchID: branch, Search: "BC-001"})
+
+	assert.NoError(t, err)
+	assert.Empty(t, got)
+	products.AssertNotCalled(t, "GetByID", mock.Anything, mock.Anything)
+}
+
+func TestListProductsShowsAScannedPieceOnlyOnTheFirstPage(t *testing.T) {
+	ctx := context.Background()
+	branch := primitive.NewObjectID()
+	ring := &entity.Product{ID: primitive.NewObjectID(), BranchID: branch, IsActive: true}
+	piece := &entity.ProductItem{ProductID: ring.ID, BranchID: branch, Barcode: "R12", Status: entity.ProductStatusAvailable}
+	products, items := new(testutils.MockProductRepository), new(testutils.MockProductItemRepository)
+	products.On("GetByID", ctx, ring.ID).Return(ring, nil)
+	items.On("GetByBarcode", ctx, "R12").Return(piece, nil)
+
+	got, err := NewService(products, items, nil, nil).ListProducts(ctx, ListProductsInput{BranchID: branch, Search: "R12", Offset: 20})
+
+	assert.NoError(t, err)
+	assert.Empty(t, got)
+	products.AssertNotCalled(t, "GetByBranchID", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything)
 }

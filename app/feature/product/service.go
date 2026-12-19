@@ -181,12 +181,20 @@ func (s *Service) ListProducts(ctx context.Context, in ListProductsInput) ([]*en
 	if in.Limit <= 0 {
 		in.Limit = 50
 	}
+	// A scanned barcode names one piece: list its product alone, on one page.
+	if scanned := s.productByBarcode(ctx, in); scanned != nil {
+		if in.Offset > 0 {
+			return []*entity.Product{}, nil
+		}
+		products := []*entity.Product{scanned}
+		if err := s.attachAvailableItems(ctx, products); err != nil {
+			return nil, err
+		}
+		return products, nil
+	}
 	products, err := s.productRepo.GetByBranchID(ctx, in.BranchID, in.Kind, in.Search, in.Limit, in.Offset)
 	if err != nil {
 		return nil, err
-	}
-	if scanned := s.productByBarcode(ctx, in); scanned != nil && !containsProduct(products, scanned.ID) {
-		products = append([]*entity.Product{scanned}, products...)
 	}
 	if err := s.attachAvailableItems(ctx, products); err != nil {
 		return nil, err
@@ -195,14 +203,15 @@ func (s *Service) ListProducts(ctx context.Context, in ListProductsInput) ([]*en
 }
 
 // productByBarcode is the product of the piece whose barcode is exactly the
-// search text, when that piece is in the Branch and its product is listable.
+// search text, when that piece is available in the Branch and its product is
+// listable. A sold piece finds nothing, so its look-alikes are not offered.
 func (s *Service) productByBarcode(ctx context.Context, in ListProductsInput) *entity.Product {
 	search := strings.TrimSpace(in.Search)
-	if search == "" || in.Offset > 0 {
+	if search == "" {
 		return nil
 	}
 	item, err := s.itemRepo.GetByBarcode(ctx, search)
-	if err != nil || item == nil || item.BranchID != in.BranchID {
+	if err != nil || item == nil || item.BranchID != in.BranchID || item.Status != entity.ProductStatusAvailable {
 		return nil
 	}
 	product, err := s.productRepo.GetByID(ctx, item.ProductID)
@@ -213,15 +222,6 @@ func (s *Service) productByBarcode(ctx context.Context, in ListProductsInput) *e
 		return nil
 	}
 	return product
-}
-
-func containsProduct(products []*entity.Product, id primitive.ObjectID) bool {
-	for _, p := range products {
-		if p.ID == id {
-			return true
-		}
-	}
-	return false
 }
 
 // attachAvailableItems loads the available pieces of every product in one query.
